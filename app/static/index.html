@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>File Storage — демо</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --bd:#2a2f3a; --tx:#e6e9ef;
+    --mut:#9aa3b2; --acc:#4f8cff; --ok:#3fbf6f; --warn:#e3a008; --err:#ef5350;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+  header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);
+         border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header h1{font-size:15px;margin:0;font-weight:600}
+  .badge{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--bd);color:var(--mut)}
+  .badge b{color:var(--tx)}
+  main{display:grid;grid-template-columns:1fr 460px;gap:0;height:calc(100vh - 49px)}
+  .left{overflow:auto;padding:14px}
+  .right{border-left:1px solid var(--bd);background:#0c0e12;display:flex;flex-direction:column}
+  section{background:var(--panel);border:1px solid var(--bd);border-radius:10px;margin-bottom:12px;overflow:hidden}
+  section>h2{font-size:13px;margin:0;padding:9px 12px;background:var(--panel2);border-bottom:1px solid var(--bd);
+             display:flex;align-items:center;gap:8px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#cdd4e0}
+  .body{padding:12px}
+  label{display:block;font-size:12px;color:var(--mut);margin:6px 0 2px}
+  input,select{background:#0e1117;border:1px solid var(--bd);color:var(--tx);border-radius:7px;padding:7px 9px;width:100%;font:inherit}
+  input[type=file]{padding:5px}
+  button{background:var(--acc);color:#fff;border:0;border-radius:7px;padding:7px 11px;cursor:pointer;font:inherit;font-weight:500}
+  button:hover{filter:brightness(1.08)}
+  button.sec{background:var(--panel2);border:1px solid var(--bd);color:var(--tx)}
+  button.warn{background:#5a4a12;border:1px solid #7a6512;color:#ffd86b}
+  button.danger{background:#5a1f1f;border:1px solid #7a2a2a;color:#ff9a9a}
+  button.sm{padding:4px 8px;font-size:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:0 0 auto}
+  .grow{flex:1 1 auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+  th{color:var(--mut);font-weight:500;font-size:12px}
+  .pill{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--bd)}
+  .pill.personal{color:#9ad}.pill.shared{color:#caa}.pill.trash{color:#e88;border-color:#633}
+  .users{display:flex;gap:8px;flex-wrap:wrap}
+  .ucard{flex:1 1 150px;background:var(--panel2);border:1px solid var(--bd);border-radius:8px;padding:8px}
+  .ucard.active{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+  .ucard .em{font-weight:600;font-size:13px}
+  .ucard .st{font-size:11px;color:var(--mut)}
+  .ucard .st.on{color:var(--ok)}
+  .muted{color:var(--mut);font-size:12px}
+  /* log */
+  .logbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bd);background:var(--panel)}
+  .logbar h2{font-size:13px;margin:0;flex:1}
+  #log{overflow:auto;flex:1;padding:6px 8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+  .le{border:1px solid var(--bd);border-radius:6px;margin-bottom:6px;background:#0f1218;overflow:hidden}
+  .le>.h{display:flex;gap:8px;align-items:center;padding:5px 8px;cursor:pointer}
+  .le .m{font-weight:700}
+  .le .p{color:#bcc6d6;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .le .s{font-weight:700;padding:0 6px;border-radius:6px}
+  .le .t{color:var(--mut)}
+  .s2{background:#15331f;color:#7be0a0}.s3{background:#10243f;color:#8db8ff}
+  .s4{background:#3a2f10;color:#ffcf6b}.s5{background:#3a1414;color:#ff9a9a}.s0{background:#222;color:#bbb}
+  .le pre{margin:0;padding:8px;border-top:1px solid var(--bd);white-space:pre-wrap;word-break:break-word;
+          max-height:240px;overflow:auto;color:#cdd6e3;display:none;background:#0a0c10}
+  .le.open pre{display:block}
+  .scn .step{font-size:12px;padding:4px 0;border-bottom:1px dashed var(--bd)}
+  .ok{color:var(--ok)}.bad{color:var(--err)}
+  .hint{font-size:11px;color:var(--mut);margin-top:6px}
+  code{background:#0a0c10;border:1px solid var(--bd);padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 File Storage — демо-панель</h1>
+  <span class="badge">API: <b id="apiBase">/</b></span>
+  <span class="badge">Пользователь: <b id="curUser">—</b></span>
+  <span class="badge">Хранилище: <b id="curStorage">—</b></span>
+  <span class="grow"></span>
+  <a class="badge" href="/docs" target="_blank">Swagger /docs</a>
+</header>
+
+<main>
+  <div class="left">
+    <!-- USERS -->
+    <section>
+      <h2>👤 Тестовые пользователи</h2>
+      <div class="body">
+        <div class="row" style="margin-bottom:10px">
+          <button onclick="seedUsers()">Создать всех (seed)</button>
+          <button class="sec" onclick="runScenario()">▶ Демо-сценарий (доступы)</button>
+        </div>
+        <div class="users" id="users"></div>
+        <div class="hint">Пароль у всех: <code>password123</code>. Нажмите «Войти», чтобы сделать пользователя активным.</div>
+      </div>
+    </section>
+
+    <!-- STORAGES -->
+    <section>
+      <h2>🗄️ Хранилища</h2>
+      <div class="body">
+        <div class="row">
+          <input id="stName" class="grow" placeholder="Имя нового общего хранилища" value="Demo storage" />
+          <input id="stLimit" style="width:150px" type="number" placeholder="лимит, байт (опц.)" />
+          <button onclick="createStorage()">Создать</button>
+          <button class="sec" onclick="loadStorages()">Обновить</button>
+        </div>
+        <table id="stTable"><thead><tr><th>Имя</th><th>Тип</th><th>Владелец</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- FOLDERS -->
+    <section>
+      <h2>📁 Папки активного хранилища</h2>
+      <div class="body">
+        <div class="row">
+          <input id="folderName" class="grow" placeholder="Имя папки" />
+          <button onclick="createFolder()">Создать папку</button>
+          <button class="sec" onclick="loadFolders()">Обновить</button>
+        </div>
+        <table id="folTable"><thead><tr><th>Имя</th><th>ID</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- FILES -->
+    <section>
+      <h2>📄 Файлы активного хранилища</h2>
+      <div class="body">
+        <div class="row">
+          <input id="fileInput" type="file" class="grow" />
+          <select id="folderSel" style="width:160px"><option value="">— без папки —</option></select>
+          <button onclick="uploadFile()">Загрузить</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label style="margin:0"><input type="checkbox" id="showTrash" style="width:auto" onchange="loadFiles()"> показывать корзину</label>
+          <span class="grow"></span>
+          <button class="sec sm" onclick="loadFiles()">Обновить список</button>
+          <button class="danger sm" onclick="emptyTrash()">Очистить корзину</button>
+        </div>
+        <table id="fTable"><thead><tr><th>Имя</th><th>Размер</th><th>Статус</th><th>Действия</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <!-- ACCESS -->
+    <section>
+      <h2>🔑 Доступы и приглашения (активное хранилище)</h2>
+      <div class="body">
+        <div class="row">
+          <select id="grantUser" class="grow"></select>
+          <select id="grantPerm" style="width:130px">
+            <option value="read">read</option>
+            <option value="write">write</option>
+            <option value="full">full</option>
+          </select>
+          <button onclick="grantAccess()">Пригласить</button>
+          <button class="sec" onclick="loadAccess()">Обновить</button>
+        </div>
+        <table id="acTable"><thead><tr><th>Пользователь</th><th>Право</th><th></th></tr></thead><tbody></tbody></table>
+        <div class="hint">«Только владелец может управлять доступом» — приглашённый (даже с full) не может приглашать дальше.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- LOG -->
+  <div class="right">
+    <div class="logbar">
+      <h2>📡 Журнал API-вызовов</h2>
+      <button class="sec sm" onclick="document.getElementById('log').innerHTML=''">Очистить</button>
+    </div>
+    <div id="log"></div>
+    <div style="padding:8px 12px;border-top:1px solid var(--bd)" class="muted">
+      Логи бэкенда: <code>docker compose logs -f app celery_worker</code>
+    </div>
+    <div class="scn" id="scnBox" style="display:none;border-top:1px solid var(--bd);padding:10px 12px;max-height:30vh;overflow:auto">
+      <b>Демо-сценарий</b><div id="scnSteps"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const USERS = [
+  {key:"alice", email:"alice@test.io", name:"Alice"},
+  {key:"bob",   email:"bob@test.io",   name:"Bob"},
+  {key:"carol", email:"carol@test.io", name:"Carol"},
+];
+const PW = "password123";
+const sessions = {};        // key -> {access_token, refresh_token, user}
+let activeKey = null;
+let activeStorage = null;   // {id, name, ...}
+
+document.getElementById('apiBase').textContent = location.origin;
+
+// ---------- API helper with logging ----------
+function logCall(method, path, status, ms, reqBody, respBody){
+  const log = document.getElementById('log');
+  const el = document.createElement('div'); el.className='le';
+  const cls = status==='ERR'?'s0':('s'+String(status)[0]);
+  const sTxt = status==='ERR'?'ERR':status;
+  el.innerHTML = `<div class="h">
+      <span class="m">${method}</span>
+      <span class="p">${path}</span>
+      <span class="s ${cls}">${sTxt}</span>
+      <span class="t">${ms}ms</span></div>
+    <pre></pre>`;
+  const pre = el.querySelector('pre');
+  pre.textContent =
+    (reqBody!==undefined && reqBody!==null ? '→ REQUEST\n'+fmt(reqBody)+'\n\n':'')+
+    '← RESPONSE\n'+fmt(respBody);
+  el.querySelector('.h').onclick=()=>el.classList.toggle('open');
+  log.prepend(el);
+}
+function fmt(v){ if(typeof v==='string') return v; try{return JSON.stringify(v,null,2)}catch{return String(v)} }
+
+async function api(method, path, opts={}){
+  const {body, form, auth=true} = opts;
+  const headers={};
+  const init={method, headers, redirect:'manual'};
+  if(form){ init.body=form; }
+  else if(body!==undefined){ headers['Content-Type']='application/json'; init.body=JSON.stringify(body); }
+  if(auth && sessions[activeKey]) headers['Authorization']='Bearer '+sessions[activeKey].access_token;
+  const t0=performance.now();
+  let res;
+  try{ res=await fetch(path, init); }
+  catch(e){ logCall(method,path,'ERR',0, body||(form?'[multipart]':null), String(e)); throw e; }
+  const ms=Math.round(performance.now()-t0);
+  // redirect:'manual' -> opaqueredirect (status 0). Treat as 307.
+  if(res.type==='opaqueredirect'){
+    logCall(method,path,307,ms, body||(form?'[multipart form-data]':null),'(307 Redirect → presigned URL, тело скрыто браузером)');
+    return {status:307, ok:true, data:null};
+  }
+  let data=null, txt='';
+  try{ txt=await res.text(); data= txt?JSON.parse(txt):null; }catch{ data=txt; }
+  logCall(method,path,res.status,ms, body||(form?'[multipart form-data]':null), data);
+  return {status:res.status, ok:res.ok, data};
+}
+
+// ---------- Users ----------
+function renderUsers(){
+  const box=document.getElementById('users'); box.innerHTML='';
+  for(const u of USERS){
+    const s=sessions[u.key];
+    const d=document.createElement('div'); d.className='ucard'+(activeKey===u.key?' active':'');
+    d.innerHTML=`<div class="em">${u.name}</div><div class="muted">${u.email}</div>
+      <div class="st ${s?'on':''}">${s?'● вошёл':'○ не залогинен'}</div>
+      <div class="row" style="margin-top:6px">
+        <button class="sm" onclick="login('${u.key}')">Войти</button>
+        <button class="sec sm" onclick="register('${u.key}')">Регистрация</button>
+      </div>`;
+    box.appendChild(d);
+  }
+  // grant target dropdown
+  const g=document.getElementById('grantUser'); g.innerHTML='';
+  for(const u of USERS){ const o=document.createElement('option'); o.value=u.key; o.textContent=u.name+' ('+u.email+')'; g.appendChild(o); }
+}
+async function register(key){
+  const u=USERS.find(x=>x.key===key);
+  const r=await api('POST','/auth/register',{auth:false,body:{email:u.email,password:PW,full_name:u.name}});
+  return r;
+}
+async function login(key){
+  const u=USERS.find(x=>x.key===key);
+  let r=await api('POST','/auth/login',{auth:false,body:{email:u.email,password:PW}});
+  if(r.status===401){ await register(key); r=await api('POST','/auth/login',{auth:false,body:{email:u.email,password:PW}}); }
+  if(r.ok){ sessions[key]={...r.data}; activeKey=key;
+    const me=await api('GET','/users/me'); sessions[key].user=me.data;
+    document.getElementById('curUser').textContent=u.name;
+    renderUsers(); await loadStorages();
+  }
+  return r;
+}
+async function seedUsers(){ for(const u of USERS){ await register(u.key); } renderUsers(); }
+async function uidByKey(key){
+  if(sessions[key]?.user) return sessions[key].user.id;
+  // need to login to learn id; or register returns id
+  const r=await register(key); return r.data?.id;
+}
+
+// ---------- Storages ----------
+async function loadStorages(){
+  if(!activeKey) return;
+  const r=await api('GET','/storages');
+  const tb=document.querySelector('#stTable tbody'); tb.innerHTML='';
+  (r.data||[]).forEach(s=>{
+    const tr=document.createElement('tr');
+    const mine = sessions[activeKey]?.user?.id===s.owner_id;
+    tr.innerHTML=`<td>${s.name}</td><td><span class="pill ${s.type}">${s.type}</span></td>
+      <td class="muted">${mine?'я':s.owner_id.slice(0,8)}</td>
+      <td><button class="sm ${activeStorage&&activeStorage.id===s.id?'':'sec'}" onclick='selectStorage(${JSON.stringify(JSON.stringify(s))})'>Выбрать</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+function selectStorage(sjson){
+  activeStorage=JSON.parse(typeof sjson==='string'?sjson:sjson);
+  document.getElementById('curStorage').textContent=activeStorage.name;
+  loadFolders(); loadFiles(); loadAccess(); loadStorages();
+}
+async function createStorage(){
+  const name=document.getElementById('stName').value.trim()||'Storage';
+  const lim=document.getElementById('stLimit').value;
+  const body={name}; if(lim) body.storage_limit_bytes=Number(lim);
+  const r=await api('POST','/storages',{body});
+  if(r.ok){ await loadStorages(); selectStorage(r.data); }
+}
+
+// ---------- Folders ----------
+async function loadFolders(){
+  if(!activeStorage) return;
+  const r=await api('GET',`/storages/${activeStorage.id}/folders`);
+  const tb=document.querySelector('#folTable tbody'); tb.innerHTML='';
+  const sel=document.getElementById('folderSel'); sel.innerHTML='<option value="">— без папки —</option>';
+  (r.data||[]).forEach(f=>{
+    tb.insertAdjacentHTML('beforeend',`<tr><td>${f.name}</td><td class="muted">${f.id.slice(0,8)}</td></tr>`);
+    sel.insertAdjacentHTML('beforeend',`<option value="${f.id}">${f.name}</option>`);
+  });
+}
+async function createFolder(){
+  if(!activeStorage) return alert('Выберите хранилище');
+  const name=document.getElementById('folderName').value.trim(); if(!name) return;
+  await api('POST',`/storages/${activeStorage.id}/folders`,{body:{name}});
+  document.getElementById('folderName').value=''; loadFolders();
+}
+
+// ---------- Files ----------
+async function loadFiles(){
+  if(!activeStorage) return;
+  const inc=document.getElementById('showTrash').checked;
+  const r=await api('GET',`/storages/${activeStorage.id}/files?include_deleted=${inc}`);
+  const tb=document.querySelector('#fTable tbody'); tb.innerHTML='';
+  (r.data||[]).forEach(f=>{
+    const trashed=!!f.deleted_at;
+    const acts = trashed
+      ? `<button class="sm" onclick="restoreFile('${f.id}')">Восстановить</button>`
+      : `<button class="sm" onclick="openFile('${f.id}')">Открыть</button>
+         <button class="sec sm" onclick="rawDownload('${f.id}')">GET /files</button>
+         <button class="sec sm" onclick="makeLink('${f.id}')">Ссылка</button>
+         <button class="danger sm" onclick="deleteFile('${f.id}')">В корзину</button>`;
+    tb.insertAdjacentHTML('beforeend',
+      `<tr><td>${f.original_name}</td><td>${f.size_bytes}</td>
+       <td>${trashed?'<span class="pill trash">корзина</span>':'<span class="pill shared">активен</span>'}</td>
+       <td><div class="row">${acts}</div></td></tr>`);
+  });
+}
+async function uploadFile(){
+  if(!activeStorage) return alert('Выберите хранилище');
+  const inp=document.getElementById('fileInput'); if(!inp.files.length) return alert('Выберите файл');
+  const fd=new FormData(); fd.append('upload', inp.files[0]);
+  const fol=document.getElementById('folderSel').value; if(fol) fd.append('folder_id', fol);
+  const r=await api('POST',`/storages/${activeStorage.id}/files`,{form:fd});
+  if(r.ok){ inp.value=''; loadFiles(); }
+}
+async function deleteFile(id){ await api('DELETE',`/files/${id}`); loadFiles(); }
+async function restoreFile(id){ await api('POST',`/files/${id}/restore`); loadFiles(); }
+async function rawDownload(id){ await api('GET',`/files/${id}`); } // demonstrates 307 redirect
+async function makeLink(id){
+  const r=await api('POST',`/files/${id}/link`,{body:{expires_in_days:1}});
+  if(r.ok){ const url=location.origin+'/public/'+r.data.token;
+    if(confirm('Публичная ссылка создана:\n'+url+'\n\nОткрыть файл?')) window.open(url,'_blank'); }
+}
+async function openFile(id){ // create ephemeral link and open (works in browser, no auth header needed)
+  const r=await api('POST',`/files/${id}/link`,{body:{expires_in_days:1}});
+  if(r.ok) window.open(location.origin+'/public/'+r.data.token,'_blank');
+}
+async function emptyTrash(){ await api('DELETE','/trash'); loadFiles(); }
+
+// ---------- Access ----------
+async function loadAccess(){
+  if(!activeStorage) return;
+  const r=await api('GET',`/storages/${activeStorage.id}/access`);
+  const tb=document.querySelector('#acTable tbody'); tb.innerHTML='';
+  if(r.status===403){ tb.innerHTML='<tr><td colspan=3 class="muted">Список доступен только владельцу</td></tr>'; return; }
+  (r.data||[]).forEach(g=>{
+    const u=USERS.find(x=>sessions[x.key]?.user?.id===g.user_id);
+    tb.insertAdjacentHTML('beforeend',
+      `<tr><td>${u?u.name:g.user_id.slice(0,8)}</td><td><span class="pill">${g.permission}</span></td>
+       <td><button class="danger sm" onclick="revokeAccess('${g.user_id}')">Отозвать</button></td></tr>`);
+  });
+}
+async function grantAccess(){
+  if(!activeStorage) return alert('Выберите хранилище');
+  const key=document.getElementById('grantUser').value;
+  const perm=document.getElementById('grantPerm').value;
+  const uid=await uidByKey(key);
+  await api('POST',`/storages/${activeStorage.id}/access`,{body:{user_id:uid,permission:perm}});
+  loadAccess();
+}
+async function revokeAccess(uid){
+  await api('DELETE',`/storages/${activeStorage.id}/access/${uid}`); loadAccess();
+}
+
+// ---------- Demo scenario ----------
+function scn(text, ok){ const box=document.getElementById('scnSteps');
+  box.insertAdjacentHTML('beforeend',`<div class="step ${ok===undefined?'':(ok?'ok':'bad')}">${ok===undefined?'•':(ok?'✓':'✗')} ${text}</div>`); }
+async function runScenario(){
+  document.getElementById('scnBox').style.display='block';
+  document.getElementById('scnSteps').innerHTML='';
+  scn('Регистрируем Alice, Bob, Carol'); await seedUsers();
+  await login('alice');
+  const cs=await api('POST','/storages',{body:{name:'Scenario '+Date.now()}});
+  const sid=cs.data.id; scn('Alice создала хранилище', cs.ok);
+  const fd=new FormData(); fd.append('upload', new File([new Blob(['hello from alice'])],'alice.txt',{type:'text/plain'}));
+  const up=await api('POST',`/storages/${sid}/files`,{form:fd}); scn('Alice загрузила файл', up.ok);
+  const bobId=await uidByKey('bob');
+  const gr=await api('POST',`/storages/${sid}/access`,{body:{user_id:bobId,permission:'read'}}); scn('Alice пригласила Bob (read)', gr.ok);
+  // Bob
+  await login('bob');
+  const bl=await api('GET','/storages'); const sees=(bl.data||[]).some(s=>s.id===sid); scn('Bob видит хранилище в списке', sees);
+  const bg=await api('GET',`/storages/${sid}`); scn('Bob читает хранилище (ожид. 200) → '+bg.status, bg.status===200);
+  const bf=new FormData(); bf.append('upload', new File([new Blob(['x'])],'bob.txt',{type:'text/plain'}));
+  const bup=await api('POST',`/storages/${sid}/files`,{form:bf}); scn('Bob пытается загрузить (ожид. 403) → '+bup.status, bup.status===403);
+  const bre=await api('POST',`/storages/${sid}/access`,{body:{user_id:await uidByKey('carol'),permission:'read'}});
+  scn('Bob пытается пригласить Carol (ожид. 403) → '+bre.status, bre.status===403);
+  // Carol
+  await login('carol');
+  const cg=await api('GET',`/storages/${sid}`); scn('Carol без доступа читает (ожид. 403) → '+cg.status, cg.status===403);
+  // revoke
+  await login('alice');
+  await api('DELETE',`/storages/${sid}/access/${bobId}`); scn('Alice отозвала доступ Bob');
+  await login('bob');
+  const bg2=await api('GET',`/storages/${sid}`); scn('Bob после отзыва (ожид. 403) → '+bg2.status, bg2.status===403);
+  await login('alice'); await loadStorages();
+  scn('Сценарий завершён');
+}
+
+renderUsers();
+</script>
+</body>
+</html>

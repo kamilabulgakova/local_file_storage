@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+env/
+venv/
+.venv/
+poetry.lock
+*.db
+*.sqlite3
+
+# Env
+.env
+
+# IDE
+.idea/
+.vscode/
+
+# Logs
+*.log
+
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Docker
+*.pid
